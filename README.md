@@ -109,7 +109,13 @@ The signature has no timestamp, so the same body can be delivered or replayed mo
 }
 ```
 
-The sandbox only accepts connections from allowed IP addresses, so ask Apaczka support to add yours. It needs a separate account with its own keys, and offers only some of the carriers. Tracking and dispatch codes do not work there.
+Apaczka grants sandbox access on request:
+
+1. [Contact Apaczka](https://www.apaczka.pl/kontakt/) with the IP addresses you will use for the API and the test panel.
+2. Register a sandbox account with the link they send back.
+3. Generate the App ID and App Secret in the Web API tab of the sandbox panel. Production keys do not work there.
+
+The sandbox offers only some of the carriers. Tracking and dispatch codes do not work there.
 
 ## Tests
 
