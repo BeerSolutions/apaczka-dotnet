@@ -94,13 +94,14 @@ options.BaseAddress = ApaczkaOptions.SandboxAddress;
 
 The sandbox needs a separate account. Tracking and dispatch codes do not work there.
 
-The integration tests create and cancel an order in the sandbox. They are skipped unless both variables are set:
+## Tests
 
-```shell
-export APACZKA_SANDBOX_APP_ID=...
-export APACZKA_SANDBOX_APP_SECRET=...
-dotnet test
-```
+`dotnet test` runs the unit tests. Integration tests are skipped unless their environment variables are set.
+
+| Tests | Variables | Effect |
+| --- | --- | --- |
+| Sandbox | `APACZKA_SANDBOX_APP_ID`, `APACZKA_SANDBOX_APP_SECRET` | Create and cancel an order in the sandbox. |
+| Production | `APACZKA_PRODUCTION_READS=1`, `APACZKA_APP_ID`, `APACZKA_APP_SECRET` | Only read. |
 
 ## License
 
