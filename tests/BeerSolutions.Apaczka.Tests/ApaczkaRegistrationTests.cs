@@ -1,4 +1,5 @@
 using BeerSolutions.Apaczka.Webhooks;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -46,6 +47,44 @@ public sealed class ApaczkaRegistrationTests
 
         assertion.Which.IsTimeout.Should().BeTrue();
         handler.UserAgent.Should().StartWith("BeerSolutions.Apaczka/");
+    }
+
+    [Fact]
+    public async Task AddApaczka_OptionsBoundFromConfiguration_UsesThem()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Apaczka:AppId"] = "configured_app_id",
+                ["Apaczka:AppSecret"] = "configured_app_secret",
+                ["Apaczka:BaseAddress"] = "https://panel-sandbox.apaczka.pl/api/v2/",
+            })
+            .Build();
+        var handler = StubHttpHandler.Returning(ClientFactory.Success("""{"order":{"id":1}}"""));
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.Configure<ApaczkaOptions>(configuration.GetSection("Apaczka"));
+        services.AddApaczka().ConfigurePrimaryHttpMessageHandler(() => handler);
+        await using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<IStartupValidator>().Validate();
+        await provider.GetRequiredService<IApaczkaClient>().GetOrderAsync(1, Token);
+
+        var options = provider.GetRequiredService<IOptions<ApaczkaOptions>>().Value;
+        options.AppId.Should().Be("configured_app_id");
+        options.AppSecret.Should().Be("configured_app_secret");
+        handler.Requests.Single().Url.Should().Be("https://panel-sandbox.apaczka.pl/api/v2/order/1/");
+    }
+
+    [Fact]
+    public void AddApaczka_OptionsNotConfigured_FailsValidation()
+    {
+        var services = new ServiceCollection();
+        services.AddApaczka();
+        using var provider = services.BuildServiceProvider();
+
+        provider.Invoking(p => p.GetRequiredService<IStartupValidator>().Validate())
+            .Should().Throw<OptionsValidationException>();
     }
 
     public static TheoryData<Action<ApaczkaOptions>> InvalidOptions => new()

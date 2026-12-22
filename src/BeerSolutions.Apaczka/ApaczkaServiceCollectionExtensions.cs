@@ -11,13 +11,13 @@ public static class ApaczkaServiceCollectionExtensions
     private static readonly string UserAgent = $"BeerSolutions.Apaczka/{typeof(ApaczkaClient).Assembly.GetName().Version!.ToString(3)}";
 
     /// <summary>
-    /// Registers <see cref="IApaczkaClient"/> and <see cref="ApaczkaWebhookParser"/>. A resilience handler added to the
-    /// returned builder also repeats writes, which can create duplicate paid orders.
+    /// Registers <see cref="IApaczkaClient"/> and <see cref="ApaczkaWebhookParser"/>, which read
+    /// <see cref="IOptions{TOptions}"/> of <see cref="ApaczkaOptions"/>. A resilience handler added to the returned
+    /// builder also repeats writes, which can create duplicate paid orders.
     /// </summary>
-    public static IHttpClientBuilder AddApaczka(this IServiceCollection services, Action<ApaczkaOptions> configure)
+    public static IHttpClientBuilder AddApaczka(this IServiceCollection services)
     {
         services.AddOptions<ApaczkaOptions>()
-            .Configure(configure)
             .Validate(options => !string.IsNullOrWhiteSpace(options.AppId), "Apaczka AppId is required.")
             .Validate(options => !string.IsNullOrWhiteSpace(options.AppSecret), "Apaczka AppSecret is required.")
             .Validate(options => IsValidBaseAddress(options.BaseAddress), "Apaczka BaseAddress must be an absolute HTTPS URL ending with a slash.")
@@ -47,6 +47,10 @@ public static class ApaczkaServiceCollectionExtensions
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
             .RemoveAllLoggers();
     }
+
+    /// <inheritdoc cref="AddApaczka(IServiceCollection)"/>
+    public static IHttpClientBuilder AddApaczka(this IServiceCollection services, Action<ApaczkaOptions> configure) =>
+        services.Configure(configure).AddApaczka();
 
     private static bool IsValidBaseAddress(Uri? address) =>
         address is { IsAbsoluteUri: true } &&

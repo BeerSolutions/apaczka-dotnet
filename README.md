@@ -10,15 +10,25 @@ dotnet add package BeerSolutions.Apaczka
 
 ## Usage
 
-Generate the App ID and App Secret in the Apaczka panel, then register the client:
+Generate the App ID and App Secret in the Apaczka panel and add them to the configuration. Keep the secret out of source control, for example in user secrets or an environment variable (`Apaczka__AppSecret`).
+
+```json
+{
+  "Apaczka": {
+    "AppId": "your_app_id",
+    "AppSecret": "your_app_secret"
+  }
+}
+```
+
+Bind `ApaczkaOptions` and register the client:
 
 ```csharp
-builder.Services.AddApaczka(options =>
-{
-    options.AppId = builder.Configuration["Apaczka:AppId"]!;
-    options.AppSecret = builder.Configuration["Apaczka:AppSecret"]!;
-});
+builder.Services.Configure<ApaczkaOptions>(builder.Configuration.GetSection("Apaczka"));
+builder.Services.AddApaczka();
 ```
+
+The options are validated when the application starts.
 
 Inject `IApaczkaClient`:
 
@@ -28,11 +38,11 @@ using BeerSolutions.Apaczka.Requests;
 
 public sealed class Shipping(IApaczkaClient apaczka)
 {
-    public async Task<byte[]> CreateLabelAsync(Address sender, Address receiver, CancellationToken cancellationToken)
+    public async Task<byte[]> CreateLabelAsync(int serviceId, Address sender, Address receiver, CancellationToken cancellationToken)
     {
         var order = new Order
         {
-            ServiceId = 21,
+            ServiceId = serviceId,
             Address = new OrderAddresses { Sender = sender, Receiver = receiver },
             Parcels = [new Parcel { ShipmentTypeCode = "PACZKA", Length = 30, Width = 20, Height = 10, Weight = 1.5m }],
             Pickup = new Pickup { Type = PickupType.Self },
@@ -46,7 +56,7 @@ public sealed class Shipping(IApaczkaClient apaczka)
 }
 ```
 
-Service IDs differ between accounts; `GetServiceStructureAsync` lists yours. Amounts are integers in grosze (1 PLN = 100), dimensions are in centimetres and weights in kilograms.
+Service IDs differ between accounts, so they are not an enum; `GetServiceStructureAsync` lists yours. Amounts are integers in grosze (1 PLN = 100), dimensions are in centimetres and weights in kilograms.
 
 ## Errors
 
@@ -91,8 +101,12 @@ The signature has no timestamp, so the same body can be delivered or replayed mo
 
 ## Sandbox
 
-```csharp
-options.BaseAddress = ApaczkaOptions.SandboxAddress;
+```json
+{
+  "Apaczka": {
+    "BaseAddress": "https://panel-sandbox.apaczka.pl/api/v2/"
+  }
+}
 ```
 
 The sandbox needs a separate account. Tracking and dispatch codes do not work there.
