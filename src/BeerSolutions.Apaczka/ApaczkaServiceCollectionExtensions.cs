@@ -1,0 +1,48 @@
+using BeerSolutions.Apaczka.Webhooks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+
+namespace BeerSolutions.Apaczka;
+
+public static class ApaczkaServiceCollectionExtensions
+{
+    private static readonly string UserAgent = $"BeerSolutions.Apaczka/{typeof(ApaczkaClient).Assembly.GetName().Version!.ToString(3)}";
+
+    /// <summary>
+    /// Registers <see cref="IApaczkaClient"/> and <see cref="ApaczkaWebhookParser"/>. A resilience handler added to the
+    /// returned builder also repeats writes, which can create duplicate paid orders.
+    /// </summary>
+    public static IHttpClientBuilder AddApaczka(this IServiceCollection services, Action<ApaczkaOptions> configure)
+    {
+        services.AddOptions<ApaczkaOptions>()
+            .Configure(configure)
+            .Validate(options => !string.IsNullOrWhiteSpace(options.AppId), "Apaczka AppId is required.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.AppSecret), "Apaczka AppSecret is required.")
+            .Validate(options => IsValidBaseAddress(options.BaseAddress), "Apaczka BaseAddress must be an absolute HTTPS URL ending with a slash.")
+            .Validate(options => options.Timeout > TimeSpan.Zero, "Apaczka Timeout must be positive.")
+            .Validate(options => options.ReadRetryCount >= 0, "Apaczka ReadRetryCount cannot be negative.")
+            .ValidateOnStart();
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<ApaczkaOptions>>().Value;
+            return new ApaczkaWebhookParser(options.AppId, options.AppSecret);
+        });
+
+        // The default HTTP loggers write request URLs, which contain order and waybill numbers.
+        return services.AddHttpClient<IApaczkaClient, ApaczkaClient>((provider, httpClient) =>
+            {
+                httpClient.Timeout = provider.GetRequiredService<IOptions<ApaczkaOptions>>().Value.Timeout;
+                httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers();
+    }
+
+    private static bool IsValidBaseAddress(Uri? address) =>
+        address is { IsAbsoluteUri: true } &&
+        address.Scheme == Uri.UriSchemeHttps &&
+        address.AbsoluteUri.EndsWith('/');
+}
