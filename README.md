@@ -56,7 +56,7 @@ public sealed class Shipping(IApaczkaClient apaczka)
 }
 ```
 
-Service IDs differ between accounts, so they are not an enum; `GetServiceStructureAsync` lists yours. Amounts are integers in grosze (1 PLN = 100), dimensions are in centimetres and weights in kilograms.
+Service IDs differ between accounts, so they are not an enum; `GetServiceStructureAsync` lists yours. Amounts are integers in grosze (1 PLN = 100), dimensions are in centimetres and weights in kilograms. The exception is `GetMeAsync`, which returns amounts exactly as sent, because the API does not state their unit.
 
 ## Errors
 

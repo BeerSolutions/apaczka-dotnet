@@ -1,4 +1,3 @@
-using System.Text.Json;
 using BeerSolutions.Apaczka.Responses;
 
 namespace BeerSolutions.Apaczka.Tests;
@@ -147,12 +146,14 @@ public sealed class ApaczkaClientResponseTests
         var order = await client.GetOrderAsync(467840212, Token);
 
         order.Price.Should().Be(992);
+        order.PriceVat.Should().Be(228);
         order.PriceGross.Should().Be(1220);
         order.CashOnDelivery.Should().Be(10000);
         order.DeclarationValue.Should().BeNull();
         order.Pickup!.Type.Should().Be("SELF");
         var shipment = order.Shipments.Should().ContainSingle().Subject;
         shipment.Weight.Should().Be(1.5m);
+        shipment.PriceVat.Should().Be(228);
         shipment.PriceGross.Should().Be(1220);
         shipment.IsNonStandard.Should().BeFalse();
     }
@@ -172,6 +173,7 @@ public sealed class ApaczkaClientResponseTests
         var order = await client.GetOrderAsync(123, Token);
 
         order.Price.Should().Be(1500);
+        order.PriceVat.Should().Be(345);
         order.PriceGross.Should().Be(1845);
         order.CashOnDelivery.Should().BeNull();
         order.Sender.Should().BeNull();
@@ -331,14 +333,46 @@ public sealed class ApaczkaClientResponseTests
     }
 
     [Fact]
-    public async Task GetMeAsync_UndocumentedShape_ReturnsRawJson()
+    public async Task GetMeAsync_FullProfile_ReadsEverySection()
     {
-        var client = ClientFactory.Responding("""{"anything":1}""");
+        var client = ClientFactory.Responding(
+            """
+            {"account":{"company_name":"Test","customer_id":7,"is_company":1,"fax":null,"contact_code":"0123","nip":"0000000000",
+            "market":{"id":"1","domain":"example.pl","country":"PL"},"payment_type":"PREPAID","sub_account":"0","payment_time_in_days":14},
+            "user":{"id":8,"login":"test","person_name":"Jan Testowy","is_main_user":1},
+            "balance_summary":{"balance":0,"costs":"12.50","disputed_amount":0,"balance_with_disputed_amount":0,"saldo":-5},
+            "correspondence_address":{"street":"Testowa","house_number":"1","contact_person":"Jan Testowy"},
+            "invoice_address":{"city":"Warszawa","email":"invoice@example.pl"},
+            "default_sender_address":{"address_book_id":9,"alias":"Magazyn","state_code":null,"sender_default":1},
+            "default_package":{"shipment_type_code":"PACZKA","length":10,"width":20,"height":30,"weight":1.5,"is_nstd":0,"shipment_value":null,"pickup_type":"SELF"}}
+            """);
 
         var me = await client.GetMeAsync(Token);
 
-        me.ValueKind.Should().Be(JsonValueKind.Object);
-        me.GetProperty("anything").GetInt32().Should().Be(1);
+        me.Account!.CustomerId.Should().Be(7);
+        me.Account.IsCompany.Should().BeTrue();
+        me.Account.ContactCode.Should().Be("0123");
+        me.Account.Market!.Domain.Should().Be("example.pl");
+        me.User!.IsMainUser.Should().BeTrue();
+        me.Balance!.Costs.Should().Be(12.5m);
+        me.Balance.Saldo.Should().Be(-5);
+        me.CorrespondenceAddress!.HouseNumber.Should().Be("1");
+        me.InvoiceAddress!.Email.Should().Be("invoice@example.pl");
+        me.DefaultSenderAddress!.IsDefault.Should().BeTrue();
+        me.DefaultPackage!.Weight.Should().Be(1.5m);
+        me.DefaultPackage.IsNonStandard.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetMeAsync_MissingAndEmptySections_ReadsNulls()
+    {
+        var client = ClientFactory.Responding("""{"account":{"customer_id":7,"market":[]},"default_package":[]}""");
+
+        var me = await client.GetMeAsync(Token);
+
+        me.Account!.Market.Should().BeNull();
+        me.User.Should().BeNull();
+        me.DefaultPackage.Should().BeNull();
     }
 
     [Fact]

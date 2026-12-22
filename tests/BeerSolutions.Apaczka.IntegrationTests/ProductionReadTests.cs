@@ -93,11 +93,12 @@ public sealed class ProductionReadTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task GetMeAsync_Account_ReturnsObject()
+    public async Task GetMeAsync_Account_ReturnsProfile()
     {
         var me = await Client.GetMeAsync(Token);
 
-        me.ValueKind.Should().Be(JsonValueKind.Object);
+        me.Account!.CustomerId.Should().BePositive();
+        me.User!.Id.Should().BePositive();
     }
 
     [Fact]

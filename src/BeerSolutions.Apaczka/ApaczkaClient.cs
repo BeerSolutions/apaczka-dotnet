@@ -151,8 +151,8 @@ internal sealed class ApaczkaClient : IApaczkaClient
             cancellationToken);
     }
 
-    public Task<JsonElement> GetMeAsync(CancellationToken cancellationToken = default) =>
-        ReadAsync<JsonElement>(new Endpoint("me/"), new { }, cancellationToken);
+    public Task<CustomerProfile> GetMeAsync(CancellationToken cancellationToken = default) =>
+        ReadAsync<CustomerProfile>(new Endpoint("me/"), new { }, cancellationToken);
 
     public Task<RegisteredCustomer> RegisterCustomerAsync(
         CustomerRegistration customer,

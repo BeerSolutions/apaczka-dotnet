@@ -1,4 +1,3 @@
-using System.Text.Json;
 using BeerSolutions.Apaczka.Requests;
 using BeerSolutions.Apaczka.Responses;
 
@@ -69,11 +68,8 @@ public interface IApaczkaClient
         int? serviceId = null,
         CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Returns the account profile as raw JSON, because the API does not document its shape. It contains personal data.
-    /// Enabled per account.
-    /// </summary>
-    Task<JsonElement> GetMeAsync(CancellationToken cancellationToken = default);
+    /// <summary>Returns the account profile, which contains personal data. Enabled per account.</summary>
+    Task<CustomerProfile> GetMeAsync(CancellationToken cancellationToken = default);
 
     Task<RegisteredCustomer> RegisterCustomerAsync(
         CustomerRegistration customer,
