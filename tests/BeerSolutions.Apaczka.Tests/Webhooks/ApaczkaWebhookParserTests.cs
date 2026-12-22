@@ -12,6 +12,8 @@ public sealed class ApaczkaWebhookParserTests
     private const string UnicodeSignature = "6c0cf927d59c383eb5b94178ddee8fc33c55f73e14d485dde5b6643d2163413c";
     private const string EmptyStatusesSignature = "7087b7d227b6f164f7f008357305cc8247ae5cd0572cf26607ae544e9327eb3c";
 
+    private const string UnexpectedShapeSignature = "dbd3decfa60cd9574d28f9d4f02ac38f494e4134d3c1439a6afebbdf51f3d629";
+
     private const string Response =
         """{"orderNumber":"435397465","trackingNumber":"0000879334592Q","operator":"DPD","statuses":[{"status":"ON_THE_WAY","updatedAt":"2026-08-18T08:00:00","trackingOperatorStatuses":[{"status":"IN_TRANSIT","statusDetailed":"Przesyłka w drodze","place":"Kraków","description":"W trasie / na dworze pada","updatedAt":"2026-08-18T08:00:00"}]}]}""";
 
@@ -61,6 +63,23 @@ public sealed class ApaczkaWebhookParserTests
 
         _parser.Invoking(p => p.Parse(body)).Should().Throw<ApaczkaWebhookException>()
             .Which.Message.Should().NotContain("999999999");
+    }
+
+    [Fact]
+    public void Parse_AuthenticUnexpectedShape_SaysSignatureMatches()
+    {
+        var body = Body(
+            UnexpectedShapeSignature,
+            """{"orderNumber":"435397465","statuses":[{"status":"ON_THE_WAY","updatedAt":"yesterday"}]}""");
+
+        _parser.Invoking(p => p.Parse(body)).Should().Throw<ApaczkaWebhookException>()
+            .WithMessage("*signature matches*unexpected shape*");
+    }
+
+    [Fact]
+    public void TryParse_UnpairedSurrogateInBody_ReturnsFalse()
+    {
+        _parser.TryParse("{\"signature\":\"\ud800\"}", out _).Should().BeFalse();
     }
 
     [Fact]

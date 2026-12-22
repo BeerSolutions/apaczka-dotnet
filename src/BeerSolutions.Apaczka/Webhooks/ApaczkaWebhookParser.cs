@@ -59,13 +59,25 @@ public sealed class ApaczkaWebhookParser
                 return null;
             }
 
-            error = "The webhook response has an unexpected shape.";
+            return ReadNotification(response, out error);
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException or ArgumentException)
+        {
+            // Unpaired surrogates cause ArgumentException when raw and InvalidOperationException when escaped.
+            error = "The webhook body is malformed.";
+            return null;
+        }
+    }
+
+    private static TrackingNotification? ReadNotification(JsonElement response, out string error)
+    {
+        error = "The webhook signature matches, but the response has an unexpected shape.";
+        try
+        {
             return response.Deserialize<TrackingNotification>(ApaczkaJson.Webhook);
         }
-        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        catch (JsonException)
         {
-            // JsonElement.GetString throws InvalidOperationException for unpaired surrogates.
-            error = "The webhook body is malformed.";
             return null;
         }
     }

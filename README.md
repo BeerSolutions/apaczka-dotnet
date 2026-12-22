@@ -57,6 +57,7 @@ All exceptions derive from `ApaczkaException`:
 | `ApaczkaApiException` | The API rejected the request. `Status` and `ApiMessage` say why. |
 | `ApaczkaTransportException` | Network error or timeout. |
 | `ApaczkaResponseException` | The response is not valid JSON or has an unexpected shape. |
+| `ApaczkaWebhookException` | `ApaczkaWebhookParser.Parse` rejected a webhook. |
 
 `ApiMessage` can quote personal data from the request, so it is not part of `Message`.
 
@@ -83,6 +84,8 @@ app.MapPost("/apaczka/tracking", async (HttpRequest request, ApaczkaWebhookParse
     return Results.Ok();
 });
 ```
+
+`TryParse` also returns `false` when the signature matches but the content cannot be read. Use `Parse` and log the message of `ApaczkaWebhookException` to tell the two apart.
 
 The signature has no timestamp, so the same body can be delivered or replayed more than once. Handle notifications idempotently.
 

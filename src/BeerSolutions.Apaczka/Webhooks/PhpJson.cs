@@ -7,7 +7,8 @@ namespace BeerSolutions.Apaczka.Webhooks;
 /// <summary>
 /// Reproduces PHP <c>json_encode</c> with <c>JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES |
 /// JSON_UNESCAPED_LINE_TERMINATORS</c>, which the webhook signature is computed over. No <c>JavaScriptEncoder</c>
-/// leaves all of these characters unescaped.
+/// leaves all of these characters unescaped. Webhooks contain neither fractions nor numeric keys, so PHP's
+/// normalization of those is not reproduced.
 /// </summary>
 internal static class PhpJson
 {
