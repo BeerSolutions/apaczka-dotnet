@@ -1,4 +1,5 @@
 using System.Text.Json;
+using BeerSolutions.Apaczka.Requests;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BeerSolutions.Apaczka.IntegrationTests;
@@ -33,7 +34,8 @@ public sealed class ProductionReadTests : IAsyncDisposable
         structure.Services.Should().NotBeEmpty().And.OnlyContain(service =>
             service.ServiceId > 0 && service.Name != null && service.Supplier != null && service.AdditionalData == null);
         structure.Options.Should().NotBeEmpty();
-        structure.PackageTypes.Should().NotBeEmpty();
+        structure.PackageTypes.Keys.Should().BeEquivalentTo(
+            Enum.GetValues<ParcelType>().Select(type => JsonSerializer.SerializeToElement(type).GetString()));
         structure.PointTypes.Should().NotBeEmpty();
         structure.PickupTypes.Should().NotBeEmpty();
         structure.UnitTypes.Should().NotBeEmpty();

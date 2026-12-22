@@ -52,6 +52,29 @@ public sealed class ApaczkaClientRequestTests
             ApaczkaSignature.ForRequest("test_app_id", "test_app_secret", route, payload, 1700000600));
     }
 
+    [Theory]
+    [InlineData(ParcelType.Letter, "LIST")]
+    [InlineData(ParcelType.Package, "PACZKA")]
+    [InlineData(ParcelType.EuroPallet, "PALETA")]
+    [InlineData(ParcelType.HalfPallet, "POLPALETA")]
+    [InlineData(ParcelType.QuarterPallet, "PALETA_60X40")]
+    [InlineData(ParcelType.IndustrialPallet, "PALETA_PRZEMYSLOWA")]
+    [InlineData(ParcelType.IndustrialPalletB, "PALETA_PRZEMYSLOWA_B")]
+    public async Task SendOrderAsync_ParcelType_SendsApiCode(ParcelType type, string code)
+    {
+        var handler = StubHttpHandler.Returning(ClientFactory.Success("""{"order":{"id":1}}"""));
+        var order = new Order
+        {
+            ServiceId = 65,
+            Address = new OrderAddresses { Sender = Orders.Address("Sender"), Receiver = Orders.Address("Receiver") },
+            Parcels = [new Parcel { Type = type, Length = 30, Width = 20, Height = 10, Weight = 1.5m }],
+        };
+
+        await ClientFactory.Create(handler).SendOrderAsync(order, Token);
+
+        handler.Requests.Single().Payload.Should().Contain($"\"shipment_type_code\":\"{code}\"");
+    }
+
     [Fact]
     public async Task SendOrderAsync_MinimalOrder_OmitsUnsetFields()
     {

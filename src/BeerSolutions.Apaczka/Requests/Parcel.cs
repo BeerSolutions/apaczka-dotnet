@@ -5,8 +5,8 @@ namespace BeerSolutions.Apaczka.Requests;
 
 public sealed class Parcel
 {
-    /// <summary>Package type from the service structure, such as <c>PACZKA</c>.</summary>
-    public string? ShipmentTypeCode { get; init; }
+    [JsonPropertyName("shipment_type_code")]
+    public ParcelType? Type { get; init; }
 
     /// <summary>Centimetres.</summary>
     [JsonPropertyName("dimension1")]

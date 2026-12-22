@@ -24,7 +24,7 @@ internal static class TestClient
         Address = new OrderAddresses { Sender = CreateAddress("Test Sender"), Receiver = CreateAddress("Test Receiver") },
         Parcels =
         [
-            new Parcel { ShipmentTypeCode = "PACZKA", Length = 30, Width = 20, Height = 10, Weight = 1, Content = "Test" },
+            new Parcel { Type = ParcelType.Package, Length = 30, Width = 20, Height = 10, Weight = 1, Content = "Test" },
         ],
         Pickup = new Pickup { Type = PickupType.Self },
         ShipmentValue = 1000,

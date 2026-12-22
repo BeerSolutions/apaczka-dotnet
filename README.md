@@ -44,7 +44,7 @@ public sealed class Shipping(IApaczkaClient apaczka)
         {
             ServiceId = serviceId,
             Address = new OrderAddresses { Sender = sender, Receiver = receiver },
-            Parcels = [new Parcel { ShipmentTypeCode = "PACZKA", Length = 30, Width = 20, Height = 10, Weight = 1.5m }],
+            Parcels = [new Parcel { Type = ParcelType.Package, Length = 30, Width = 20, Height = 10, Weight = 1.5m }],
             Pickup = new Pickup { Type = PickupType.Self },
             Content = "Books",
         };
