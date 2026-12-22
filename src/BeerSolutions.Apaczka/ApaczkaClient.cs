@@ -80,11 +80,10 @@ public sealed class ApaczkaClient : IApaczkaClient
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, MaxOrdersPerPage);
 
-        var response = await ReadAsync<OrdersResponse>(
-            new Endpoint("orders/"),
-            new { Page = page, Limit = limit },
-            cancellationToken);
-        return response.Orders;
+        var endpoint = new Endpoint("orders/");
+        var response = await ReadAsync<JsonElement>(endpoint, new { Page = page, Limit = limit }, cancellationToken);
+        var isEmptyPage = response.ValueKind == JsonValueKind.Array && response.GetArrayLength() == 0;
+        return isEmptyPage ? [] : Deserialize<OrdersResponse>(endpoint, response).Orders;
     }
 
     public async Task<OrderDetails> GetOrderAsync(int orderId, CancellationToken cancellationToken = default)
@@ -138,7 +137,7 @@ public sealed class ApaczkaClient : IApaczkaClient
 
     public Task<PickupHours> GetPickupHoursAsync(
         string postalCode,
-        int serviceId,
+        int? serviceId = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(postalCode);

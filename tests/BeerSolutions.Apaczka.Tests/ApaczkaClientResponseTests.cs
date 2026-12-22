@@ -14,8 +14,8 @@ public sealed class ApaczkaClientResponseTests
             """
             {
               "services": [{
-                "service_id": 21, "name": "DPD Kurier", "supplier": "DPD", "domestic": 1, "pickup_courier": 2,
-                "door_to_door": 1, "door_to_point": 0, "point_to_point": 0, "point_to_door": "1", "new_field": "x"
+                "service_id": "21", "name": "DPD Kurier", "delivery_time": "do 12:00", "supplier": "DPD", "domestic": "1", "pickup_courier": "2",
+                "door_to_door": "1", "door_to_point": "0", "point_to_point": 0, "point_to_door": "1", "new_field": "x"
               }],
               "options": {"31": {"type": "bool", "name": "Return", "desc": "Returned documents"}},
               "package_type": {"PACZKA": {"type": "PACZKA", "desc": "Parcel"}},
@@ -29,6 +29,7 @@ public sealed class ApaczkaClientResponseTests
 
         var service = structure.Services.Should().ContainSingle().Subject;
         service.ServiceId.Should().Be(21);
+        service.DeliveryTime.Should().Be("do 12:00");
         service.Domestic.Should().BeTrue();
         service.PickupCourier.Should().Be(CourierPickup.Required);
         service.DoorToPoint.Should().BeFalse();
@@ -260,15 +261,61 @@ public sealed class ApaczkaClientResponseTests
     {
         var client = ClientFactory.Responding(
             """
-            {"postal_code":"05-500","hours":{"2026-07-21":{"date":"2026-07-21","services":{"41":{"from":"08:00","to":"18:00"}}},
+            {"postal_code":"05-500","hours":{"2026-07-21":{"date":"2026-07-21","services":[
+            {"service":"DPD","timefrom":"09:00","timeto":"17:30","interval":"3"},
+            {"service":"UPS","timefrom":"08:00","timeto":"16:00","interval":6.5},
+            {"service":"FEDEX","timefrom":"","timeto":null}]},
             "2026-07-22":{"date":"2026-07-22","services":[]}}}
             """);
 
-        var hours = await client.GetPickupHoursAsync("05-500", 41, Token);
+        var hours = await client.GetPickupHoursAsync("05-500", cancellationToken: Token);
 
         hours.Days.Select(day => day.Date).Should().Equal(new DateOnly(2026, 7, 21), new DateOnly(2026, 7, 22));
-        hours.Days[0].Services["41"].GetProperty("from").GetString().Should().Be("08:00");
+        hours.Days[0].Services.Should().BeEquivalentTo(
+        [
+            new PickupWindow { Service = "DPD", From = new TimeOnly(9, 0), To = new TimeOnly(17, 30), Interval = 3 },
+            new PickupWindow { Service = "UPS", From = new TimeOnly(8, 0), To = new TimeOnly(16, 0), Interval = 6.5m },
+            new PickupWindow { Service = "FEDEX" },
+        ]);
         hours.Days[1].Services.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetOrdersAsync_NoOrders_ReturnsEmptyList()
+    {
+        var client = ClientFactory.Create(
+            StubHttpHandler.Returning("""{"status":200,"message":"There is no orders.","response":[]}"""));
+
+        var orders = await client.GetOrdersAsync(cancellationToken: Token);
+
+        orders.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetPointsAsync_NoPoints_ReturnsEmptyList()
+    {
+        var points = await ClientFactory.Responding("""{"points":[]}""").GetPointsAsync("INPOST", "ZZ", cancellationToken: Token);
+
+        points.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetPointsAsync_MissingCoordinates_ReadsPoint()
+    {
+        var client = ClientFactory.Responding(
+            """
+            {"points":{"7":{"type":"UPS","subtype":null,"name":"Shop","foreign_address_id":"U1",
+            "address":{"line1":"Testowa 1","line2":null,"house_number":null,"postal_code":"51354","longitude":null,"latitude":null},
+            "image_url":null,"open_hours":{"mon":[["08:00","12:00"],["13:00","17:00"]]},
+            "option_cod":false,"option_send":true,"option_deliver":true,"additional_info":"","distance":0}}}
+            """);
+
+        var points = await client.GetPointsAsync("UPS", cancellationToken: Token);
+
+        var point = points.Should().ContainSingle().Subject;
+        point.Subtype.Should().BeNull();
+        point.Address!.Latitude.Should().BeNull();
+        point.OpenHours!.Value.GetProperty("mon").GetArrayLength().Should().Be(2);
     }
 
     [Fact]

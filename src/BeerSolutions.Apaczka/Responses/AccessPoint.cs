@@ -20,7 +20,10 @@ public sealed class AccessPoint
 
     public string? ImageUrl { get; init; }
 
-    /// <summary>The format varies by carrier, from a plain string to an object.</summary>
+    /// <summary>
+    /// Usually an object with days as keys and lists of opening and closing times as values:
+    /// <c>{"mon":[["08:00","20:00"]]}</c>. Can also be null, an empty array or, according to the API documentation, a string.
+    /// </summary>
     public JsonElement? OpenHours { get; init; }
 
     [JsonPropertyName("option_cod")]

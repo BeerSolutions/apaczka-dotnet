@@ -14,6 +14,9 @@ public interface IApaczkaClient
     /// <summary>Service, option and package type IDs differ between accounts, so read them from here.</summary>
     Task<ServiceStructure> GetServiceStructureAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// A whole network can exceed 20 MB, so cache the result and consider a longer <see cref="ApaczkaOptions.Timeout"/>.
+    /// </summary>
     /// <param name="type">One of <see cref="ServiceStructure.PointTypes"/>.</param>
     /// <param name="countryCode">ISO 3166-1 alpha-2.</param>
     /// <param name="subtype">Network within the type.</param>
@@ -58,12 +61,18 @@ public interface IApaczkaClient
     /// <summary>Not available in the sandbox.</summary>
     Task<ShipmentTracking> GetTrackingAsync(string waybillNumber, CancellationToken cancellationToken = default);
 
+    /// <param name="postalCode">Postal code of the pickup address.</param>
+    /// <param name="serviceId">Limits the result to the carrier of this service. An unknown ID is ignored by the API.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
     Task<PickupHours> GetPickupHoursAsync(
         string postalCode,
-        int serviceId,
+        int? serviceId = null,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Returns the raw response, because the API does not document its shape. Enabled per account.</summary>
+    /// <summary>
+    /// Returns the account profile as raw JSON, because the API does not document its shape. It contains personal data.
+    /// Enabled per account.
+    /// </summary>
     Task<JsonElement> GetMeAsync(CancellationToken cancellationToken = default);
 
     Task<RegisteredCustomer> RegisterCustomerAsync(

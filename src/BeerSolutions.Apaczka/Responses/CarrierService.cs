@@ -18,6 +18,9 @@ public sealed class CarrierService
 
     public string? Supplier { get; init; }
 
+    /// <summary>Display text such as "do 12:00".</summary>
+    public string? DeliveryTime { get; init; }
+
     public bool Domestic { get; init; }
 
     public CourierPickup PickupCourier { get; init; }

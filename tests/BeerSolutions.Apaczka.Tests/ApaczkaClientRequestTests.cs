@@ -23,6 +23,7 @@ public sealed class ApaczkaClientRequestTests
         { "turn_in/", """{"order_ids":[1,2]}""", client => client.GetTurnInAsync([1, 2], Token) },
         { "tracking/WB-123/", "{}", client => client.GetTrackingAsync("WB-123", Token) },
         { "pickup_hours/", """{"postal_code":"05-500","service_id":65}""", client => client.GetPickupHoursAsync("05-500", 65, Token) },
+        { "pickup_hours/", """{"postal_code":"05-500"}""", client => client.GetPickupHoursAsync("05-500", cancellationToken: Token) },
         { "me/", "{}", client => client.GetMeAsync(Token) },
         { "check_data/", """{"vat_id":"1234567890"}""", client => client.ValidateVatIdAsync("1234567890", Token) },
         {

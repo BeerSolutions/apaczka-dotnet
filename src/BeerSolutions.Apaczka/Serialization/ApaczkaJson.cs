@@ -27,6 +27,7 @@ internal static class ApaczkaJson
             new LenientInt32Converter(),
             new LenientDecimalConverter(),
             new LenientDateTimeConverter(),
+            new LenientTimeConverter(),
             new LenientListConverterFactory(),
             new LenientDictionaryConverterFactory(),
         },
