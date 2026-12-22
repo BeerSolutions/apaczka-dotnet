@@ -36,6 +36,10 @@ public sealed class Shipment
     [JsonConverter(typeof(GroszeConverter))]
     public int? Price { get; init; }
 
+    /// <summary>VAT amount in grosze (1 PLN = 100).</summary>
+    [JsonConverter(typeof(GroszeConverter))]
+    public int? PriceVat { get; init; }
+
     /// <summary>Grosze (1 PLN = 100).</summary>
     [JsonConverter(typeof(GroszeConverter))]
     public int? PriceGross { get; init; }
