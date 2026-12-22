@@ -4,5 +4,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BeerSolutions.Apaczka.Tests/BeerSolutions.Apaczka.Tests.csproj" />
+    <Project Path="tests/BeerSolutions.Apaczka.IntegrationTests/BeerSolutions.Apaczka.IntegrationTests.csproj" />
   </Folder>
 </Solution>
