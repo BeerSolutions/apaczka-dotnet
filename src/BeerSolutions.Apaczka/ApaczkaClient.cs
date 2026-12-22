@@ -257,6 +257,11 @@ public sealed class ApaczkaClient : IApaczkaClient
 
     private static T Deserialize<T>(Endpoint endpoint, JsonElement response)
     {
+        if (response.ValueKind == JsonValueKind.Undefined)
+        {
+            throw new ApaczkaResponseException(endpoint.Template, HttpStatusCode.OK, "$.response");
+        }
+
         try
         {
             return response.Deserialize<T>(ApaczkaJson.Response)

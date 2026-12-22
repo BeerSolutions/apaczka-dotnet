@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/BeerSolutions.Apaczka/BeerSolutions.Apaczka.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BeerSolutions.Apaczka.Tests/BeerSolutions.Apaczka.Tests.csproj" />
+  </Folder>
 </Solution>

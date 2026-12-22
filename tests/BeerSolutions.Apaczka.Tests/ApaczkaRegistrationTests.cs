@@ -1,0 +1,63 @@
+using BeerSolutions.Apaczka.Webhooks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NSubstitute;
+
+namespace BeerSolutions.Apaczka.Tests;
+
+public sealed class ApaczkaRegistrationTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task AddApaczka_ValidOptions_ResolvesWorkingClient()
+    {
+        var handler = StubHttpHandler.Returning(ClientFactory.Success("""{"order":{"id":1}}"""));
+        var loggerProvider = Substitute.For<ILoggerProvider>();
+        var services = new ServiceCollection();
+        services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(loggerProvider));
+        services.AddApaczka(Configure).ConfigurePrimaryHttpMessageHandler(() => handler);
+        await using var provider = services.BuildServiceProvider();
+
+        var order = await provider.GetRequiredService<IApaczkaClient>().GetOrderAsync(1, Token);
+
+        order.Id.Should().Be(1);
+        handler.Requests.Single().Url.Should().Be("https://www.apaczka.pl/api/v2/order/1/");
+        provider.GetRequiredService<ApaczkaWebhookParser>().Should().NotBeNull();
+        loggerProvider.DidNotReceive().CreateLogger(Arg.Is<string>(name => name.StartsWith("System.Net.Http")));
+    }
+
+    public static TheoryData<Action<ApaczkaOptions>> InvalidOptions => new()
+    {
+        options => options.AppId = " ",
+        options => options.AppSecret = "",
+        options => options.BaseAddress = new Uri("http://www.apaczka.pl/api/v2/"),
+        options => options.BaseAddress = new Uri("https://www.apaczka.pl/api/v2"),
+        options => options.BaseAddress = new Uri("/api/v2/", UriKind.Relative),
+        options => options.Timeout = TimeSpan.Zero,
+        options => options.ReadRetryCount = -1,
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidOptions), DisableDiscoveryEnumeration = true)]
+    public void AddApaczka_InvalidOptions_FailsValidation(Action<ApaczkaOptions> invalidate)
+    {
+        var services = new ServiceCollection();
+        services.AddApaczka(options =>
+        {
+            Configure(options);
+            invalidate(options);
+        });
+        using var provider = services.BuildServiceProvider();
+
+        provider.Invoking(p => p.GetRequiredService<IStartupValidator>().Validate())
+            .Should().Throw<OptionsValidationException>();
+    }
+
+    private static void Configure(ApaczkaOptions options)
+    {
+        options.AppId = "test_app_id";
+        options.AppSecret = "test_app_secret";
+    }
+}

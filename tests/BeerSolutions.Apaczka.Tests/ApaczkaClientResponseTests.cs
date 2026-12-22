@@ -1,0 +1,297 @@
+using System.Text.Json;
+using BeerSolutions.Apaczka.Responses;
+
+namespace BeerSolutions.Apaczka.Tests;
+
+public sealed class ApaczkaClientResponseTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task GetServiceStructureAsync_DocumentedShape_ReadsServicesAndDictionaries()
+    {
+        var client = ClientFactory.Responding(
+            """
+            {
+              "services": [{
+                "service_id": 21, "name": "DPD Kurier", "supplier": "DPD", "domestic": 1, "pickup_courier": 2,
+                "door_to_door": 1, "door_to_point": 0, "point_to_point": 0, "point_to_door": "1", "new_field": "x"
+              }],
+              "options": {"31": {"type": "bool", "name": "Return", "desc": "Returned documents"}},
+              "package_type": {"PACZKA": {"type": "PACZKA", "desc": "Parcel"}},
+              "points_type": ["INPOST", "DPD"],
+              "pickup_type": {"SELF": {"type": "SELF", "desc": "Drop-off"}},
+              "unit_type": []
+            }
+            """);
+
+        var structure = await client.GetServiceStructureAsync(Token);
+
+        var service = structure.Services.Should().ContainSingle().Subject;
+        service.ServiceId.Should().Be(21);
+        service.Domestic.Should().BeTrue();
+        service.PickupCourier.Should().Be(CourierPickup.Required);
+        service.DoorToPoint.Should().BeFalse();
+        service.PointToDoor.Should().BeTrue();
+        service.AdditionalData.Should().ContainKey("new_field");
+        structure.Options["31"].Description.Should().Be("Returned documents");
+        structure.PackageTypes["PACZKA"].Description.Should().Be("Parcel");
+        structure.PointTypes.Should().Equal("INPOST", "DPD");
+        structure.UnitTypes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetServiceStructureAsync_ServicesKeyedById_ReadsServices()
+    {
+        var client = ClientFactory.Responding(
+            """
+            {"services":{"41":{"id":41,"name":"InPost Paczkomat","supplier":"INPOST"}},
+            "options":[],"package_type":[],"points_type":[],"pickup_type":[],"unit_type":[]}
+            """);
+
+        var structure = await client.GetServiceStructureAsync(Token);
+
+        var service = structure.Services.Should().ContainSingle().Subject;
+        service.ServiceId.Should().Be(41);
+        service.Name.Should().Be("InPost Paczkomat");
+    }
+
+    [Fact]
+    public async Task GetPointsAsync_PointsKeyedByIndex_ReadsPoints()
+    {
+        var client = ClientFactory.Responding(
+            """
+            {"points":{"1":{"type":"INPOST","subtype":"parcel_locker","name":"WAW01M","foreign_address_id":"WAW01M",
+            "address":{"line1":"Marszalkowska 1","city":"Warszawa","longitude":"21.011","latitude":"52.221"},
+            "image_url":"","open_hours":"24/7","option_cod":true,"option_send":true,"option_deliver":false,"distance":0}}}
+            """);
+
+        var points = await client.GetPointsAsync("INPOST", cancellationToken: Token);
+
+        var point = points.Should().ContainSingle().Subject;
+        point.ForeignAddressId.Should().Be("WAW01M");
+        point.Address!.Latitude.Should().Be(52.221m);
+        point.Address.Longitude.Should().Be(21.011m);
+        point.OpenHours!.Value.GetString().Should().Be("24/7");
+        point.SupportsCashOnDelivery.Should().BeTrue();
+        point.SupportsDelivery.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetPointsAsync_PointsAsListWithEmptyAddress_ReadsPoints()
+    {
+        var client = ClientFactory.Responding(
+            """
+            {"points":[{"type":"PACZKOMAT","subtype":"","name":"Punkt Krakow","foreign_address_id":"KRA01","address":[],
+            "image_url":null,"open_hours":null,"option_cod":false,"option_send":true,"option_deliver":true,"additional_info":"","distance":0}]}
+            """);
+
+        var points = await client.GetPointsAsync("INPOST", cancellationToken: Token);
+
+        var point = points.Should().ContainSingle().Subject;
+        point.Name.Should().Be("Punkt Krakow");
+        point.Address.Should().BeNull();
+        point.OpenHours.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ValuateOrderAsync_PriceTable_IsKeyedByServiceId()
+    {
+        var client = ClientFactory.Responding(
+            """
+            {"price_table":{"65":{"price":992,"price_gross":1220},
+            "41":{"price":1500,"price_gross":1845,"options":[{"option_id":31,"name":"Return","price":100,"price_gross":123}],"shipments":[{"price":1400,"price_gross":1722}]}}}
+            """);
+
+        var valuation = await client.ValuateOrderAsync(Orders.Minimal(serviceId: null), Token);
+
+        valuation.PriceTable.Keys.Should().BeEquivalentTo([65, 41]);
+        valuation.PriceTable[65].PriceGross.Should().Be(1220);
+        valuation.PriceTable[65].Options.Should().BeEmpty();
+        valuation.PriceTable[41].Options.Single().OptionId.Should().Be("31");
+        valuation.PriceTable[41].Shipments.Single().Price.Should().Be(1400);
+    }
+
+    [Fact]
+    public async Task SendOrderAsync_CreatedOrder_ReadsOrder()
+    {
+        var client = ClientFactory.Responding(
+            """
+            {"order":{"id":467840212,"service_id":65,"service_name":"DPD Classic","waybill_number":"0000000012345","pickup_number":null,
+            "status":"NEW","shipments_count":1,"content":"Elektronika","receiver":{"name":"Receiver","city":"Warszawa"},
+            "created":"2026-07-20 14:30:00","delivered":null,"externalId":false,"supplier":"DPD"}}
+            """);
+
+        var order = await client.SendOrderAsync(Orders.Minimal(), Token);
+
+        order.Id.Should().Be(467840212);
+        order.WaybillNumber.Should().Be("0000000012345");
+        order.Receiver!.City.Should().Be("Warszawa");
+        order.Created.Should().Be(new DateTime(2026, 7, 20, 14, 30, 0, DateTimeKind.Unspecified));
+        order.Delivered.Should().BeNull();
+        order.ExternalId.Should().BeNull();
+        order.Shipments.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetOrderAsync_AmountsInZlotys_ReadsGrosze()
+    {
+        var client = ClientFactory.Responding(
+            """
+            {"order":{"id":467840212,"pickup":{"type":"SELF"},"shipments":[{"shipment_type_code":"PACZKA","weight":1.5,"weight_billable":2,
+            "length":10,"width":10,"height":10,"is_nstd":0,"price":"9.92","price_vat":"2.28","price_gross":"12.20"}],
+            "price":"9.92","price_var":"2.28","price_gross":"12.20","cod":"100.00","cod_currency":"PLN","declaration_value":false}}
+            """);
+
+        var order = await client.GetOrderAsync(467840212, Token);
+
+        order.Price.Should().Be(992);
+        order.PriceGross.Should().Be(1220);
+        order.CashOnDelivery.Should().Be(10000);
+        order.DeclarationValue.Should().BeNull();
+        order.Pickup!.Type.Should().Be("SELF");
+        var shipment = order.Shipments.Should().ContainSingle().Subject;
+        shipment.Weight.Should().Be(1.5m);
+        shipment.PriceGross.Should().Be(1220);
+        shipment.IsNonStandard.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetOrderAsync_AmountsInGroszeAndEmptyAddresses_ReadsOrder()
+    {
+        var client = ClientFactory.Responding(
+            """
+            {"order":{"id":123,"supplier":"DPD","service_id":41,"service_name":"DPD Classic","waybill_number":"WB123",
+            "pickup":{"type":"BOX_MACHINE","date":"","hours_from":"","hours_to":"","address_id":null},"pickup_number":null,
+            "status":"new","shipments_count":1,"shipments":[],"content":"Documents","comment":"","sender":[],"receiver":[],
+            "created":"2024-01-15 10:00:00","delivered":null,"price":1500,"price_var":23,"price_gross":1845,
+            "cod":false,"cod_currency":null,"declaration_value":false,"externalId":null}}
+            """);
+
+        var order = await client.GetOrderAsync(123, Token);
+
+        order.Price.Should().Be(1500);
+        order.PriceGross.Should().Be(1845);
+        order.CashOnDelivery.Should().BeNull();
+        order.Sender.Should().BeNull();
+        order.Receiver.Should().BeNull();
+        order.Pickup!.Type.Should().Be("BOX_MACHINE");
+    }
+
+    [Fact]
+    public async Task GetOrdersAsync_DateWithoutTime_ReadsOrders()
+    {
+        var client = ClientFactory.Responding(
+            """
+            {"orders":[{"id":1,"receiver":[],"created":"2024-01-15","externalId":"A-1"},{"id":2,"created":"0000-00-00 00:00:00","externalId":17}]}
+            """);
+
+        var orders = await client.GetOrdersAsync(cancellationToken: Token);
+
+        orders.Select(order => order.Id).Should().Equal(1, 2);
+        orders.Select(order => order.ExternalId).Should().Equal("A-1", "17");
+        orders[0].Created.Should().Be(new DateTime(2024, 1, 15, 0, 0, 0, DateTimeKind.Unspecified));
+        orders[1].Created.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task CancelOrderAsync_EmptyArrayResponse_Completes()
+    {
+        var client = ClientFactory.Responding("[]");
+
+        await client.Invoking(c => c.CancelOrderAsync(789, Token)).Should().NotThrowAsync();
+    }
+
+    [Theory]
+    [InlineData("\"ABC-XYZ-001\"", "ABC-XYZ-001")]
+    [InlineData("null", null)]
+    public async Task GetDispatchCodeAsync_OptionalCode_ReturnsIt(string json, string? expected)
+    {
+        var client = ClientFactory.Responding($$"""{"order_id":123,"dispatch_code":{{json}}}""");
+
+        var code = await client.GetDispatchCodeAsync(123, Token);
+
+        code.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task GetWaybillAsync_Base64Document_IsDecoded()
+    {
+        var client = ClientFactory.Responding("""{"waybill":"JVBERi0=","type":"pdf"}""");
+
+        var waybill = await client.GetWaybillAsync(123, Token);
+
+        waybill.Content.ToArray().Should().Equal("%PDF-"u8.ToArray());
+        waybill.Type.Should().Be("pdf");
+    }
+
+    [Fact]
+    public async Task GetTurnInAsync_Base64Document_IsDecoded()
+    {
+        var client = ClientFactory.Responding("""{"turn_in":"JVBERi0="}""");
+
+        var document = await client.GetTurnInAsync([1, 2], Token);
+
+        document.Should().Equal("%PDF-"u8.ToArray());
+    }
+
+    [Theory]
+    [InlineData("2026-07-21T10:15:00+02:00")]
+    [InlineData("2026-07-21T08:15:00+00:00")]
+    [InlineData("2026-07-21 08:15:00")]
+    public async Task GetTrackingAsync_AnyTimestampFormat_ReadsUtc(string updatedAt)
+    {
+        var client = ClientFactory.Responding(
+            $$"""
+            {"data":[{"status":"IN_TRANSIT","status_original":"Przesyłka w drodze","description":"","place":"Warszawa","updated_at":"{{updatedAt}}"}],"service":"DPD"}
+            """);
+
+        var tracking = await client.GetTrackingAsync("WB123", Token);
+
+        tracking.Service.Should().Be("DPD");
+        var trackingEvent = tracking.Events.Should().ContainSingle().Subject;
+        trackingEvent.Status.Should().Be(TrackingStatus.InTransit);
+        trackingEvent.CarrierStatus.Should().Be("Przesyłka w drodze");
+        trackingEvent.UpdatedAt.Should().Be(new DateTimeOffset(2026, 7, 21, 8, 15, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task GetPickupHoursAsync_HoursKeyedByDate_ReadsDays()
+    {
+        var client = ClientFactory.Responding(
+            """
+            {"postal_code":"05-500","hours":{"2026-07-21":{"date":"2026-07-21","services":{"41":{"from":"08:00","to":"18:00"}}},
+            "2026-07-22":{"date":"2026-07-22","services":[]}}}
+            """);
+
+        var hours = await client.GetPickupHoursAsync("05-500", 41, Token);
+
+        hours.Days.Select(day => day.Date).Should().Equal(new DateOnly(2026, 7, 21), new DateOnly(2026, 7, 22));
+        hours.Days[0].Services["41"].GetProperty("from").GetString().Should().Be("08:00");
+        hours.Days[1].Services.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetMeAsync_UndocumentedShape_ReturnsRawJson()
+    {
+        var client = ClientFactory.Responding("""{"anything":1}""");
+
+        var me = await client.GetMeAsync(Token);
+
+        me.ValueKind.Should().Be(JsonValueKind.Object);
+        me.GetProperty("anything").GetInt32().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task RegisterCustomerAsync_NewAccount_ReturnsCredentials()
+    {
+        var client = ClientFactory.Responding("""{"app_id":"new_id","app_secret":"new_secret"}""");
+
+        var customer = await client.RegisterCustomerAsync(
+            new() { Login = "l", Email = "e", Password = "p", Phone = "1" },
+            Token);
+
+        customer.AppId.Should().Be("new_id");
+        customer.AppSecret.Should().Be("new_secret");
+    }
+}
