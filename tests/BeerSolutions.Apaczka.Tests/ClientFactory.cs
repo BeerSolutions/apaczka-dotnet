@@ -9,7 +9,7 @@ internal static class ClientFactory
     public static ApaczkaClient Create(
         StubHttpHandler handler,
         TimeProvider? timeProvider = null,
-        ILogger<ApaczkaClient>? logger = null,
+        ILogger? logger = null,
         int readRetryCount = 0)
     {
         var options = new ApaczkaOptions
@@ -23,7 +23,7 @@ internal static class ClientFactory
             new HttpClient(handler),
             Options.Create(options),
             timeProvider ?? TimeProvider.System,
-            logger ?? NullLogger<ApaczkaClient>.Instance);
+            logger ?? NullLogger.Instance);
     }
 
     public static ApaczkaClient Responding(string response) =>

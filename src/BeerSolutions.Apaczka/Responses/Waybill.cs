@@ -6,7 +6,7 @@ public sealed class Waybill
 {
     /// <summary>Decoded label file.</summary>
     [JsonPropertyName("waybill")]
-    public required ReadOnlyMemory<byte> Content { get; init; }
+    public required byte[] Content { get; init; }
 
     /// <summary>File format, such as <c>pdf</c>.</summary>
     public string? Type { get; init; }

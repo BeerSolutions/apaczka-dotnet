@@ -206,6 +206,7 @@ public sealed class ApaczkaClientResponseTests
     [Theory]
     [InlineData("\"ABC-XYZ-001\"", "ABC-XYZ-001")]
     [InlineData("null", null)]
+    [InlineData("\"\"", null)]
     public async Task GetDispatchCodeAsync_OptionalCode_ReturnsIt(string json, string? expected)
     {
         var client = ClientFactory.Responding($$"""{"order_id":123,"dispatch_code":{{json}}}""");
@@ -222,7 +223,7 @@ public sealed class ApaczkaClientResponseTests
 
         var waybill = await client.GetWaybillAsync(123, Token);
 
-        waybill.Content.ToArray().Should().Equal("%PDF-"u8.ToArray());
+        waybill.Content.Should().Equal("%PDF-"u8.ToArray());
         waybill.Type.Should().Be("pdf");
     }
 
@@ -234,6 +235,17 @@ public sealed class ApaczkaClientResponseTests
         var document = await client.GetTurnInAsync([1, 2], Token);
 
         document.Should().Equal("%PDF-"u8.ToArray());
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"\"")]
+    public async Task GetDocument_Missing_ThrowsResponseException(string json)
+    {
+        var client = ClientFactory.Responding($$"""{"waybill":{{json}},"turn_in":{{json}}}""");
+
+        await client.Invoking(c => c.GetWaybillAsync(123, Token)).Should().ThrowAsync<ApaczkaResponseException>();
+        await client.Invoking(c => c.GetTurnInAsync([1], Token)).Should().ThrowAsync<ApaczkaResponseException>();
     }
 
     [Theory]

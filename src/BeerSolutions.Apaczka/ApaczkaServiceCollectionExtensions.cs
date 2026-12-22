@@ -1,6 +1,7 @@
 using BeerSolutions.Apaczka.Webhooks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace BeerSolutions.Apaczka;
@@ -32,10 +33,16 @@ public static class ApaczkaServiceCollectionExtensions
         });
 
         // The default HTTP loggers write request URLs, which contain order and waybill numbers.
-        return services.AddHttpClient<IApaczkaClient, ApaczkaClient>((provider, httpClient) =>
+        return services.AddHttpClient<IApaczkaClient, ApaczkaClient>((httpClient, provider) =>
             {
-                httpClient.Timeout = provider.GetRequiredService<IOptions<ApaczkaOptions>>().Value.Timeout;
+                var options = provider.GetRequiredService<IOptions<ApaczkaOptions>>();
+                httpClient.Timeout = options.Value.Timeout;
                 httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+                return new ApaczkaClient(
+                    httpClient,
+                    options,
+                    provider.GetRequiredService<TimeProvider>(),
+                    provider.GetRequiredService<ILogger<ApaczkaClient>>());
             })
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
             .RemoveAllLoggers();

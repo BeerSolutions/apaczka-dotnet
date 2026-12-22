@@ -67,7 +67,7 @@ public sealed class SandboxTests : IAsyncDisposable
             var waybill = await Client.GetWaybillAsync(created.Id, Token);
 
             order.PriceGross.Should().Be(valuation.PriceTable[service.ServiceId].PriceGross);
-            waybill.Content.IsEmpty.Should().BeFalse();
+            waybill.Content.Should().NotBeEmpty();
         }
         finally
         {

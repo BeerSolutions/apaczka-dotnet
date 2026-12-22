@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace BeerSolutions.Apaczka;
 
-public sealed class ApaczkaClient : IApaczkaClient
+internal sealed class ApaczkaClient : IApaczkaClient
 {
     private const int SuccessStatus = 200;
     private const int MaxOrdersPerPage = 25;
@@ -21,13 +21,13 @@ public sealed class ApaczkaClient : IApaczkaClient
     private readonly HttpClient _httpClient;
     private readonly ApaczkaOptions _options;
     private readonly TimeProvider _timeProvider;
-    private readonly ILogger<ApaczkaClient> _logger;
+    private readonly ILogger _logger;
 
     public ApaczkaClient(
         HttpClient httpClient,
         IOptions<ApaczkaOptions> options,
         TimeProvider timeProvider,
-        ILogger<ApaczkaClient> logger)
+        ILogger logger)
     {
         _httpClient = httpClient;
         _options = options.Value;
@@ -104,11 +104,16 @@ public sealed class ApaczkaClient : IApaczkaClient
             new Endpoint("dispatch_code/{id}/", PathSegment(orderId)),
             new { },
             cancellationToken);
-        return response.DispatchCode;
+        return string.IsNullOrEmpty(response.DispatchCode) ? null : response.DispatchCode;
     }
 
-    public Task<Waybill> GetWaybillAsync(int orderId, CancellationToken cancellationToken = default) =>
-        ReadAsync<Waybill>(new Endpoint("waybill/{id}/", PathSegment(orderId)), new { }, cancellationToken);
+    public async Task<Waybill> GetWaybillAsync(int orderId, CancellationToken cancellationToken = default)
+    {
+        var endpoint = new Endpoint("waybill/{id}/", PathSegment(orderId));
+        var waybill = await ReadAsync<Waybill>(endpoint, new { }, cancellationToken);
+        ThrowIfEmpty(endpoint, waybill.Content, "$.waybill");
+        return waybill;
+    }
 
     public async Task<byte[]> GetTurnInAsync(
         IReadOnlyCollection<int> orderIds,
@@ -120,10 +125,9 @@ public sealed class ApaczkaClient : IApaczkaClient
             throw new ArgumentException("At least one order ID is required.", nameof(orderIds));
         }
 
-        var response = await WriteAsync<TurnInResponse>(
-            new Endpoint("turn_in/"),
-            new { OrderIds = orderIds },
-            cancellationToken);
+        var endpoint = new Endpoint("turn_in/");
+        var response = await WriteAsync<TurnInResponse>(endpoint, new { OrderIds = orderIds }, cancellationToken);
+        ThrowIfEmpty(endpoint, response.TurnIn, "$.turn_in");
         return response.TurnIn;
     }
 
@@ -269,6 +273,14 @@ public sealed class ApaczkaClient : IApaczkaClient
         catch (JsonException exception)
         {
             throw new ApaczkaResponseException(endpoint.Template, HttpStatusCode.OK, exception.Path);
+        }
+    }
+
+    private static void ThrowIfEmpty(Endpoint endpoint, byte[] document, string path)
+    {
+        if (document.Length == 0)
+        {
+            throw new ApaczkaResponseException(endpoint.Template, HttpStatusCode.OK, path);
         }
     }
 

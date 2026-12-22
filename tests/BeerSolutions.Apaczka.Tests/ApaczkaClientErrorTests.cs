@@ -132,7 +132,7 @@ public sealed class ApaczkaClientErrorTests
     [Fact]
     public async Task Call_WithLogging_LogsNeitherSecretsNorIdentifiers()
     {
-        var logger = Substitute.For<ILogger<ApaczkaClient>>();
+        var logger = Substitute.For<ILogger>();
         logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
         var handler = new StubHttpHandler(attempt => attempt == 1
             ? throw new HttpRequestException("reset")

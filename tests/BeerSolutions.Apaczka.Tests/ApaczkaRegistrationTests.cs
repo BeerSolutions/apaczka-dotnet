@@ -28,6 +28,26 @@ public sealed class ApaczkaRegistrationTests
         loggerProvider.DidNotReceive().CreateLogger(Arg.Is<string>(name => name.StartsWith("System.Net.Http")));
     }
 
+    [Fact]
+    public async Task AddApaczka_ConfiguredHttpClient_SendsUserAgentAndTimesOut()
+    {
+        var handler = new HangingHandler();
+        var services = new ServiceCollection();
+        services.AddApaczka(options =>
+        {
+            Configure(options);
+            options.Timeout = TimeSpan.FromMilliseconds(50);
+        }).ConfigurePrimaryHttpMessageHandler(() => handler);
+        await using var provider = services.BuildServiceProvider();
+
+        var assertion = await provider.GetRequiredService<IApaczkaClient>()
+            .Invoking(client => client.GetOrderAsync(1, Token))
+            .Should().ThrowAsync<ApaczkaTransportException>();
+
+        assertion.Which.IsTimeout.Should().BeTrue();
+        handler.UserAgent.Should().StartWith("BeerSolutions.Apaczka/");
+    }
+
     public static TheoryData<Action<ApaczkaOptions>> InvalidOptions => new()
     {
         options => options.AppId = " ",
@@ -59,5 +79,19 @@ public sealed class ApaczkaRegistrationTests
     {
         options.AppId = "test_app_id";
         options.AppSecret = "test_app_secret";
+    }
+
+    private sealed class HangingHandler : HttpMessageHandler
+    {
+        public string? UserAgent { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            UserAgent = request.Headers.UserAgent.ToString();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return new HttpResponseMessage();
+        }
     }
 }
