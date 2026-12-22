@@ -109,7 +109,7 @@ The signature has no timestamp, so the same body can be delivered or replayed mo
 }
 ```
 
-The sandbox needs a separate account. Tracking and dispatch codes do not work there.
+The sandbox only accepts connections from allowed IP addresses, so ask Apaczka support to add yours. It needs a separate account with its own keys, and offers only some of the carriers. Tracking and dispatch codes do not work there.
 
 ## Tests
 
