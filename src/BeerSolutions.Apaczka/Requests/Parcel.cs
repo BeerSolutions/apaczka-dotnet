@@ -34,4 +34,10 @@ public sealed class Parcel
     /// <summary>The API reads items from the first parcel only, so declare all of them there.</summary>
     [JsonPropertyName("customs_data")]
     public IReadOnlyList<CustomsItem>? CustomsItems { get; init; }
+
+    /// <summary>
+    /// Poczta Polska Ukraina requires it on the first parcel when <see cref="Order.CustomsContentType"/> is
+    /// <see cref="CustomsContentType.Sale"/>.
+    /// </summary>
+    public IReadOnlyList<CustomsAttachedDocument>? CustomsAttachedDocuments { get; init; }
 }

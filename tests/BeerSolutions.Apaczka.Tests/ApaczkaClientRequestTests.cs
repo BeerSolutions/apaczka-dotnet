@@ -228,6 +228,36 @@ public sealed class ApaczkaClientRequestTests
     }
 
     [Fact]
+    public async Task SendOrderAsync_CustomsAttachedDocument_WritesApiFormats()
+    {
+        var handler = StubHttpHandler.Returning(ClientFactory.Success("""{"order":{"id":1}}"""));
+        var order = new Order
+        {
+            ServiceId = 71,
+            Address = Orders.Minimal().Address,
+            Parcels =
+            [
+                new Parcel
+                {
+                    Length = 1,
+                    Width = 2,
+                    Height = 3,
+                    Weight = 1,
+                    CustomsAttachedDocuments = [new CustomsAttachedDocument { Number = "FV/1/2026" }],
+                },
+            ],
+            CustomsContentType = CustomsContentType.Sale,
+        };
+
+        await ClientFactory.Create(handler).SendOrderAsync(order, Token);
+
+        handler.Requests.Single().Payload.Should().EndWith(
+            """
+            "is_nstd":0,"customs_attached_documents":[{"type":"INVOICE","number":"FV/1/2026"}]}],"customs_content_type":"SALE"}}
+            """);
+    }
+
+    [Fact]
     public async Task Call_CommaDecimalCulture_WritesInvariantNumbers()
     {
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("pl-PL");

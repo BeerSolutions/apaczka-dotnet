@@ -39,5 +39,10 @@ public sealed class Order
     /// <summary>Receives push-tracking webhooks for this order. Only some carriers support it.</summary>
     public Uri? PushTrackingUrl { get; init; }
 
+    /// <summary>
+    /// Required by Poczta Polska Ukraina, even when <see cref="Requests.Customs.ContentType"/> is set.
+    /// </summary>
+    public CustomsContentType? CustomsContentType { get; init; }
+
     public Customs? Customs { get; init; }
 }
