@@ -125,7 +125,7 @@ The sandbox offers only some of the carriers. Tracking and dispatch codes do not
 
 | Tests | Variables | Effect |
 | --- | --- | --- |
-| Sandbox | `APACZKA_SANDBOX_APP_ID`, `APACZKA_SANDBOX_APP_SECRET` | Create and cancel an order in the sandbox. |
+| Sandbox | `APACZKA_SANDBOX_APP_ID`, `APACZKA_SANDBOX_APP_SECRET` | Create and cancel orders in the sandbox. |
 | Production | `APACZKA_PRODUCTION_READS=1`, `APACZKA_APP_ID`, `APACZKA_APP_SECRET` | Only read. |
 
 ## License

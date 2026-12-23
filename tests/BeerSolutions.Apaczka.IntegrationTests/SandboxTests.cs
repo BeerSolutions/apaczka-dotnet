@@ -1,3 +1,4 @@
+using BeerSolutions.Apaczka.Requests;
 using BeerSolutions.Apaczka.Responses;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -5,6 +6,8 @@ namespace BeerSolutions.Apaczka.IntegrationTests;
 
 public sealed class SandboxTests : IAsyncDisposable
 {
+    private const int DocumentReturn = 11;
+
     private static readonly string? AppId = Environment.GetEnvironmentVariable("APACZKA_SANDBOX_APP_ID");
     private static readonly string? AppSecret = Environment.GetEnvironmentVariable("APACZKA_SANDBOX_APP_SECRET");
 
@@ -54,13 +57,10 @@ public sealed class SandboxTests : IAsyncDisposable
     [Fact]
     public async Task SendOrderAsync_DropOffShipment_CanBeReadAndCancelled()
     {
-        var structure = await Client.GetServiceStructureAsync(Token);
-        var valuation = await Client.ValuateOrderAsync(TestClient.CreateOrder(serviceId: null), Token);
-        var service = structure.Services.First(candidate =>
-            candidate is { Supplier: "DHL", DoorToDoor: true, PickupCourier: not CourierPickup.Required } &&
-            valuation.PriceTable.ContainsKey(candidate.ServiceId));
+        var serviceId = await FindDhlServiceAsync();
+        var price = await ValuateAsync(TestClient.CreateOrder(serviceId));
 
-        var created = await Client.SendOrderAsync(TestClient.CreateOrder(service.ServiceId), Token);
+        var created = await Client.SendOrderAsync(TestClient.CreateOrder(serviceId), Token);
         try
         {
             var order = await Client.GetOrderAsync(created.Id, Token);
@@ -68,7 +68,6 @@ public sealed class SandboxTests : IAsyncDisposable
             var waybill = await Client.GetWaybillAsync(created.Id, Token);
             var turnIn = await Client.GetTurnInAsync([created.Id], Token);
 
-            var price = valuation.PriceTable[service.ServiceId];
             order.Price.Should().Be(price.Price);
             order.PriceGross.Should().Be(price.PriceGross);
             order.Shipments.Should().ContainSingle()
@@ -83,5 +82,72 @@ public sealed class SandboxTests : IAsyncDisposable
         }
 
         (await Client.GetOrderAsync(created.Id, Token)).Status.Should().Be("CANCELLED");
+    }
+
+    [Fact]
+    public async Task SendOrderAsync_CashOnDelivery_IsRegistered()
+    {
+        var cashOnDelivery = new CashOnDelivery { Amount = 1000, Currency = "PLN", BankAccount = "61109010140000071219812874" };
+
+        var order = await SendAndCancelAsync(
+            TestClient.CreateOrder(await FindDhlServiceAsync(), cashOnDelivery: cashOnDelivery));
+
+        order.CashOnDelivery.Should().Be(1000);
+    }
+
+    [Fact]
+    public async Task SendOrderAsync_Letter_ReturnsLabel()
+    {
+        var letter = new Parcel { Type = ParcelType.Letter, Length = 30, Width = 20, Height = 1, Weight = 0.4m };
+
+        await SendAndCancelAsync(TestClient.CreateOrder(await FindDhlServiceAsync(), letter));
+    }
+
+    [Fact]
+    public async Task SendOrderAsync_ParcelLockerToParcelLocker_ReturnsLabel()
+    {
+        var structure = await Client.GetServiceStructureAsync(Token);
+        var service = structure.Services.First(candidate => candidate is { Supplier: "INPOST", DoorToPoint: true, PointToPoint: true });
+
+        await SendAndCancelAsync(
+            TestClient.CreateOrder(service.ServiceId, senderPoint: "KRA01A", receiverPoint: "KRA01M"));
+    }
+
+    [Fact]
+    public async Task SendOrderAsync_DocumentReturn_IsCharged()
+    {
+        var serviceId = await FindDhlServiceAsync();
+        var basePrice = await ValuateAsync(TestClient.CreateOrder(serviceId));
+
+        var order = await SendAndCancelAsync(
+            TestClient.CreateOrder(serviceId, options: new Dictionary<int, int> { [DocumentReturn] = 1 }));
+
+        order.PriceGross.Should().BeGreaterThan(basePrice.PriceGross!.Value);
+    }
+
+    private async Task<int> FindDhlServiceAsync()
+    {
+        var structure = await Client.GetServiceStructureAsync(Token);
+        var valuation = await Client.ValuateOrderAsync(TestClient.CreateOrder(serviceId: null), Token);
+        return structure.Services.First(candidate =>
+            candidate is { Supplier: "DHL", DoorToDoor: true, PickupCourier: not CourierPickup.Required } &&
+            valuation.PriceTable.ContainsKey(candidate.ServiceId)).ServiceId;
+    }
+
+    private async Task<ServicePrice> ValuateAsync(Order order) =>
+        (await Client.ValuateOrderAsync(order, Token)).PriceTable[order.ServiceId!.Value];
+
+    private async Task<OrderDetails> SendAndCancelAsync(Order order)
+    {
+        var created = await Client.SendOrderAsync(order, Token);
+        try
+        {
+            (await Client.GetWaybillAsync(created.Id, Token)).Content.Should().NotBeEmpty();
+            return await Client.GetOrderAsync(created.Id, Token);
+        }
+        finally
+        {
+            await Client.CancelOrderAsync(created.Id, CancellationToken.None);
+        }
     }
 }
