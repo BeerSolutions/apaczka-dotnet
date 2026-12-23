@@ -165,7 +165,8 @@ public sealed class ApaczkaClientResponseTests
             """
             {"order":{"id":123,"supplier":"DPD","service_id":41,"service_name":"DPD Classic","waybill_number":"WB123",
             "pickup":{"type":"BOX_MACHINE","date":"","hours_from":"","hours_to":"","address_id":null},"pickup_number":null,
-            "status":"new","shipments_count":1,"shipments":[],"content":"Documents","comment":"","sender":[],"receiver":[],
+            "status":"new","shipments_count":1,"shipments":[{"shipment_type_code":"PACZKA","price":"1429","price_vat":23,"price_gross":"1758"}],
+            "content":"Documents","comment":"","sender":[],"receiver":[],
             "created":"2024-01-15 10:00:00","delivered":null,"price":1500,"price_var":23,"price_gross":1845,
             "cod":false,"cod_currency":null,"declaration_value":false,"externalId":null}}
             """);
@@ -174,6 +175,7 @@ public sealed class ApaczkaClientResponseTests
 
         order.Price.Should().Be(1500);
         order.PriceVat.Should().Be(345);
+        order.Shipments.Should().ContainSingle().Which.PriceVat.Should().Be(329);
         order.PriceGross.Should().Be(1845);
         order.CashOnDelivery.Should().BeNull();
         order.Sender.Should().BeNull();
