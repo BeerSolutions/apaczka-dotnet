@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -58,6 +59,18 @@ public sealed class ApaczkaClientErrorTests
 
         assertion.Which.HttpStatusCode.Should().Be(httpStatus);
         assertion.Which.ToString().Should().NotContain("jan@example.com");
+    }
+
+    [Fact]
+    public async Task Call_CorruptedCompressedBody_ThrowsTransportException()
+    {
+        var handler = new StubHttpHandler(_ => new HttpResponseMessage
+        {
+            Content = new StreamContent(new GZipStream(new MemoryStream("not gzip"u8.ToArray()), CompressionMode.Decompress)),
+        });
+
+        await ClientFactory.Create(handler).Invoking(c => c.SendOrderAsync(Orders.Minimal(), Token))
+            .Should().ThrowAsync<ApaczkaTransportException>();
     }
 
     [Fact]

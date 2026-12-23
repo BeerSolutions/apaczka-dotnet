@@ -231,7 +231,7 @@ internal sealed class ApaczkaClient : IApaczkaClient
         {
             return await _httpClient.PostAsync(new Uri(_options.BaseAddress, endpoint.Route), content, cancellationToken);
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (exception is HttpRequestException or InvalidDataException)
         {
             throw new ApaczkaTransportException(endpoint.Template, isTimeout: false, exception);
         }

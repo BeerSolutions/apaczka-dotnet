@@ -1,3 +1,4 @@
+using System.Net;
 using BeerSolutions.Apaczka.Webhooks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,6 +48,24 @@ public sealed class ApaczkaRegistrationTests
 
         assertion.Which.IsTimeout.Should().BeTrue();
         handler.UserAgent.Should().StartWith("BeerSolutions.Apaczka/");
+    }
+
+    [Fact]
+    public void AddApaczka_PrimaryHandler_DecompressesAndDoesNotRedirect()
+    {
+        var services = new ServiceCollection();
+        var name = services.AddApaczka(Configure).Name;
+        using var provider = services.BuildServiceProvider();
+
+        var handler = provider.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(name);
+        while (handler is DelegatingHandler { InnerHandler: { } inner })
+        {
+            handler = inner;
+        }
+
+        var primary = handler.Should().BeOfType<SocketsHttpHandler>().Subject;
+        primary.AutomaticDecompression.Should().Be(DecompressionMethods.GZip | DecompressionMethods.Deflate);
+        primary.AllowAutoRedirect.Should().BeFalse();
     }
 
     [Fact]
