@@ -111,7 +111,11 @@ internal sealed class ApaczkaClient : IApaczkaClient
     {
         var endpoint = new Endpoint("waybill/{id}/", PathSegment(orderId));
         var waybill = await ReadAsync<Waybill>(endpoint, new { }, cancellationToken);
-        ThrowIfEmpty(endpoint, waybill.Content, "$.waybill");
+        if (waybill.Type != "custom")
+        {
+            ThrowIfEmpty(endpoint, waybill.Content, "$.waybill");
+        }
+
         return waybill;
     }
 

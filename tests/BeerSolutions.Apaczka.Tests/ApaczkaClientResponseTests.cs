@@ -232,6 +232,17 @@ public sealed class ApaczkaClientResponseTests
     }
 
     [Fact]
+    public async Task GetWaybillAsync_CustomType_ReturnsEmptyContent()
+    {
+        var client = ClientFactory.Responding("""{"waybill":"","type":"custom"}""");
+
+        var waybill = await client.GetWaybillAsync(123, Token);
+
+        waybill.Content.Should().BeEmpty();
+        waybill.Type.Should().Be("custom");
+    }
+
+    [Fact]
     public async Task GetTurnInAsync_Base64Document_IsDecoded()
     {
         var client = ClientFactory.Responding("""{"turn_in":"JVBERi0="}""");

@@ -52,6 +52,9 @@ public interface IApaczkaClient
     /// </summary>
     Task<string?> GetDispatchCodeAsync(int orderId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Returns empty <see cref="Waybill.Content"/> when <see cref="Waybill.Type"/> is <c>custom</c>.
+    /// </summary>
     Task<Waybill> GetWaybillAsync(int orderId, CancellationToken cancellationToken = default);
 
     /// <summary>Returns the handover protocol as a PDF file.</summary>
