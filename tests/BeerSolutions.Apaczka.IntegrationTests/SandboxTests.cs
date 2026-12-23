@@ -57,21 +57,31 @@ public sealed class SandboxTests : IAsyncDisposable
         var structure = await Client.GetServiceStructureAsync(Token);
         var valuation = await Client.ValuateOrderAsync(TestClient.CreateOrder(serviceId: null), Token);
         var service = structure.Services.First(candidate =>
-            candidate is { DoorToDoor: true, PickupCourier: not CourierPickup.Required } &&
+            candidate is { Supplier: "DHL", DoorToDoor: true, PickupCourier: not CourierPickup.Required } &&
             valuation.PriceTable.ContainsKey(candidate.ServiceId));
 
         var created = await Client.SendOrderAsync(TestClient.CreateOrder(service.ServiceId), Token);
         try
         {
             var order = await Client.GetOrderAsync(created.Id, Token);
+            var orders = await Client.GetOrdersAsync(limit: 5, cancellationToken: Token);
             var waybill = await Client.GetWaybillAsync(created.Id, Token);
+            var turnIn = await Client.GetTurnInAsync([created.Id], Token);
 
-            order.PriceGross.Should().Be(valuation.PriceTable[service.ServiceId].PriceGross);
+            var price = valuation.PriceTable[service.ServiceId];
+            order.Price.Should().Be(price.Price);
+            order.PriceGross.Should().Be(price.PriceGross);
+            order.Shipments.Should().ContainSingle()
+                .Which.PriceVat.Should().BeInRange(100, order.PriceGross!.Value);
+            orders.Should().Contain(listed => listed.Id == created.Id);
             waybill.Content.Should().NotBeEmpty();
+            turnIn.Should().NotBeEmpty();
         }
         finally
         {
             await Client.CancelOrderAsync(created.Id, CancellationToken.None);
         }
+
+        (await Client.GetOrderAsync(created.Id, Token)).Status.Should().Be("CANCELLED");
     }
 }
